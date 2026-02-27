@@ -32,12 +32,12 @@
 
 | # | Tâche | Indicateur d'évaluation | Fait |
 |---|-------|------------------------|------|
-| 2.1 | Créer au moins 3 nouvelles features à partir de celles existantes | Au moins 3 nouvelles features créées | [ ] |
-| 2.2 | Couvrir plusieurs catégories d'informations (localisation, temporalité, structure...) | Satisfait de la qualité des features | [ ] |
-| 2.3 | Créer des features binaires/proportions pour les bâtiments à usages multiples | Présenter des exemples de feature engineering | [ ] |
+| 2.1 | Créer au moins 3 nouvelles features à partir de celles existantes | Au moins 3 nouvelles features créées | [x] |
+| 2.2 | Couvrir plusieurs catégories d'informations (localisation, temporalité, structure...) | Satisfait de la qualité des features | [x] |
+| 2.3 | Créer des features binaires/proportions pour les bâtiments à usages multiples | Présenter des exemples de feature engineering | [x] |
 | 2.4 | Compresser les features catégorielles à haute cardinalité en tranches de valeurs | - | [ ] |
 | 2.5 | Créer des features indiquant les types de sources d'énergie (sans les valeurs de consommation) | Pas de data leakage | [ ] |
-| 2.6 | Vérifier l'absence de data leakage sur toutes les features créées | Pas de feature calculée à partir de la consommation d'énergie | [ ] |
+| 2.6 | Vérifier l'absence de data leakage sur toutes les features créées | Pas de feature calculée à partir de la consommation d'énergie | [x] |
 
 **Ressources** : Section "Feature Engineering" des cours d'initiation et avancé
 
@@ -49,13 +49,13 @@
 
 | # | Tâche | Indicateur d'évaluation | Fait |
 |---|-------|------------------------|------|
-| 3.1 | Traiter les outliers (IQR, z-score ou quantiles) sans trop réduire le dataset | Equilibre entre conservation et nettoyage des données | [ ] |
-| 3.2 | Dégager des tendances dans les données (feature vs target) | - | [ ] |
-| 3.3 | Encoder les features catégorielles (OneHotEncoder ou LabelEncoder selon la nature) | Encodage avec méthode adaptée à la nature des features | [ ] |
+| 3.1 | Traiter les outliers (IQR, z-score ou quantiles) sans trop réduire le dataset | Equilibre entre conservation et nettoyage des données | [x] |
+| 3.2 | Dégager des tendances dans les données (feature vs target) | - | [x] |
+| 3.3 | Encoder les features catégorielles (OneHotEncoder ou LabelEncoder selon la nature) | Encodage avec méthode adaptée à la nature des features | [x] |
 | 3.4 | Utiliser `max_categories` du OneHotEncoder pour les features à haute cardinalité | - | [ ] |
-| 3.5 | Normaliser les features si nécessaire | Features normalisées si nécessaire | [ ] |
-| 3.6 | Vérifier la matrice de corrélation (uniquement sur features numériques) | - | [ ] |
-| 3.7 | Etre capable d'expliquer et justifier chaque choix fait jusqu'ici | Justifier la qualité de la préparation en vue de la modélisation | [ ] |
+| 3.5 | Normaliser les features si nécessaire | Features normalisées si nécessaire | [x] |
+| 3.6 | Vérifier la matrice de corrélation (uniquement sur features numériques) | - | [x] |
+| 3.7 | Etre capable d'expliquer et justifier chaque choix fait jusqu'ici | Justifier la qualité de la préparation en vue de la modélisation | [x] |
 
 **Ressource** : Chapitre "Transformez les variables pour faciliter l'apprentissage du modèle"
 
@@ -67,14 +67,14 @@
 
 | # | Tâche | Indicateur d'évaluation | Fait |
 |---|-------|------------------------|------|
-| 4.1 | Séparer les données en train/test | - | [ ] |
-| 4.2 | Commencer par un modèle linéaire (régression linéaire) | - | [ ] |
-| 4.3 | Tester au moins 3 modèles de catégories différentes | Au moins 3 modèles testés | [ ] |
-| 4.4 | Mettre en place une validation croisée (`cross_validate`) | Validation croisée mise en place | [ ] |
-| 4.5 | Utiliser plusieurs métriques d'évaluation (R2, MAE...) | Plusieurs métriques utilisées pour comparer les modèles | [ ] |
-| 4.6 | Fixer le `random_state` pour la reproductibilité | - | [ ] |
-| 4.7 | S'assurer de la cohérence : mêmes données, mêmes métriques pour chaque modèle | Comparaison cohérente | [ ] |
-| 4.8 | Refactorer le code dans une fonction réutilisable | - | [ ] |
+| 4.1 | Séparer les données en train/test | - | [x] |
+| 4.2 | Commencer par un modèle linéaire (régression linéaire) | - | [x] |
+| 4.3 | Tester au moins 3 modèles de catégories différentes | Au moins 3 modèles testés | [x] |
+| 4.4 | Mettre en place une validation croisée (`cross_validate`) | Validation croisée mise en place | [x] |
+| 4.5 | Utiliser plusieurs métriques d'évaluation (R2, MAE...) | Plusieurs métriques utilisées pour comparer les modèles | [x] |
+| 4.6 | Fixer le `random_state` pour la reproductibilité | - | [x] |
+| 4.7 | S'assurer de la cohérence : mêmes données, mêmes métriques pour chaque modèle | Comparaison cohérente | [x] |
+| 4.8 | Refactorer le code dans une fonction réutilisable | - | [x] |
 
 **Ressources** : Chapitre "Augmentez la robustesse de vos modèles" + doc `cross_validate`
 
@@ -86,12 +86,12 @@
 
 | # | Tâche | Indicateur d'évaluation | Fait |
 |---|-------|------------------------|------|
-| 5.1 | Tester une petite grille GridSearchCV (~10 combinaisons) pour valider le code | - | [ ] |
-| 5.2 | Lancer la GridSearchCV à grande échelle (100-500 combinaisons max) | Hyperparamètres optimisés via Grid Search | [ ] |
-| 5.3 | Identifier les meilleurs hyperparamètres | - | [ ] |
-| 5.4 | Calculer la feature importance globale du meilleur modèle | Feature importance globale identifiée | [ ] |
-| 5.5 | Représenter la feature importance sous forme d'histogramme | - | [ ] |
-| 5.6 | Interpréter les features les plus influentes | Capable de présenter la feature importance | [ ] |
+| 5.1 | Tester une petite grille GridSearchCV (~10 combinaisons) pour valider le code | - | [x] |
+| 5.2 | Lancer la GridSearchCV à grande échelle (100-500 combinaisons max) | Hyperparamètres optimisés via Grid Search | [x] |
+| 5.3 | Identifier les meilleurs hyperparamètres | - | [x] |
+| 5.4 | Calculer la feature importance globale du meilleur modèle | Feature importance globale identifiée | [x] |
+| 5.5 | Représenter la feature importance sous forme d'histogramme | - | [x] |
+| 5.6 | Interpréter les features les plus influentes | Capable de présenter la feature importance | [x] |
 
 **Ressources** : Chapitre "Augmentez la robustesse de vos modèles" + doc `GridSearchCV`
 
@@ -123,9 +123,9 @@
 
 | Livrable | Statut |
 |----------|--------|
-| Notebook - Analyse exploratoire | [ ] |
-| Notebook - Feature Engineering | [ ] |
-| Notebook - Préparation des features | [ ] |
-| Notebook - Comparaison de modèles | [ ] |
-| Notebook - Optimisation et interprétation | [ ] |
+| Notebook - Analyse exploratoire | [x] |
+| Notebook - Feature Engineering | [x] |
+| Notebook - Préparation des features | [x] |
+| Notebook - Comparaison de modèles | [x] |
+| Notebook - Optimisation et interprétation | [x] |
 | Présentation PPT | [ ] |
