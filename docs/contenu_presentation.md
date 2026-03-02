@@ -1,4 +1,4 @@
-# Présentation — Anticipez les besoins en consommation de bâtiments
+# Présentation -- Anticipez les besoins en consommation de bâtiments
 
 ---
 
@@ -6,7 +6,7 @@
 
 **Anticipez les besoins en consommation énergétique de bâtiments**
 
-Projet 3 — Data Scientist
+Projet 3 -- Data Scientist
 
 Lamine CAMARA
 
@@ -18,72 +18,79 @@ Lamine CAMARA
 
 **La question** : peut-on prédire la consommation d'un bâtiment uniquement à partir de ses caractéristiques structurelles, sans mesure directe ?
 
-**Les données disponibles** : dataset "2016 Building Energy Benchmarking" — 3 376 bâtiments, 46 colonnes (caractéristiques structurelles, usages, consommations, émissions).
+**Les données disponibles** : dataset "2016 Building Energy Benchmarking" -- 3 376 bâtiments, 46 colonnes (caractéristiques structurelles, usages, consommations, émissions).
 
-**Variable cible** : `SiteEnergyUse(kBtu)` — consommation énergétique totale du site en kBtu.
+**Deux variables cibles complémentaires** :
+- `SiteEnergyUse(kBtu)` -- consommation totale brute (volume)
+- `SiteEUI(kBtu/sf)` -- intensité énergétique par pied carré (efficacité)
+
+`TotalGHGEmissions` a été écartée : corrélation de 0.86 avec `SiteEnergyUse`, c'est une transformation linéaire de la consommation via des facteurs d'émission constants (EPA). Prédire les émissions revient à prédire la consommation avec un changement d'unité.
 
 ---
 
 ## Slide 3 : Des données brutes aux données exploitables
 
-De 3 376 bâtiments initiaux, nous en conservons **1 359** après filtrage :
+De 3 376 bâtiments initiaux :
 
 - Exclusion des bâtiments résidentiels (hors périmètre) : -1 708
 - Exclusion des non-conformes et lignes incomplètes : -140
-- Suppression des outliers extrêmes (méthode IQR) : -169
+- Suppression des outliers extrêmes (méthode IQR sur la cible)
 
-**Colonnes supprimées** : 30 colonnes retirées (identifiants, constantes, valeurs manquantes massives, colonnes causant du data leakage : composantes directes de la consommation comme Electricity, NaturalGas, GHGEmissions).
+Dataset final : **1 359 lignes** (cible `SiteEnergyUse`) / **1 382 lignes** (cible `SiteEUI` -- seuils IQR différents car distribution différente)
 
-**Valeurs manquantes** : `ENERGYSTARScore` (~36% manquant) imputé par la médiane (71.0).
+**Colonnes supprimées** : 30 colonnes retirées (identifiants, constantes, valeurs manquantes massives, colonnes causant du data leakage : composantes directes de la consommation comme Electricity, NaturalGas, GHGEmissions). Pour le notebook SiteEUI, `SiteEnergyUse(kBtu)` est aussi supprimée (leakage : EUI = SiteEnergyUse / Surface).
+
+**Valeurs manquantes** : `ENERGYSTARScore` (~36% manquant). L'absence n'est **pas aléatoire** (MNAR) : certains types (Restaurant, Laboratory, Self-Storage, University) ont 100% de valeurs manquantes car non éligibles au programme ENERGY STAR. Traitement : création d'un indicateur binaire `ESTAR_missing` avant imputation par la médiane, pour que le modèle distingue un score réel d'un score imputé.
 
 ---
 
 ## Slide 4 : Ce que nous apprend l'exploration des données
 
-![Distribution de la consommation énergétique](../outputs/01_distribution_consommation.png)
+**Distribution asymétrique** : la majorité des bâtiments consomment moins de 5M kBtu, mais quelques bâtiments dépassent les 15M kBtu. La distribution de l'EUI est beaucoup moins asymétrique (skewness 3.7 vs 17.5), quasi gaussienne après transformation log.
 
-**Distribution asymétrique** : la majorité des bâtiments consomment moins de 5M kBtu, mais quelques bâtiments dépassent les 15M kBtu.
+**Le type de bâtiment a un fort impact** -- mais le classement dépend de la cible :
+- En **consommation totale** : les Large Office dominent (médiane 13.2M kBtu) -- effet taille
+- En **intensité énergétique (EUI)** : les Hotel dominent (médiane 78 kBtu/sf), les Warehouse sont les plus sobres (27 kBtu/sf) -- effet usage
 
-![Consommation selon le type de bâtiment](../outputs/02_consommation_par_type.png)
+**Surface totale vs cible** -- le contraste fondamental :
+- Corrélation avec `SiteEnergyUse` : r = **0.65** (la surface domine)
+- Corrélation avec `SiteEUI` : r = **0.03** (la surface n'influence plus)
 
-**Le type de bâtiment a un fort impact** : les Large Office ont la médiane la plus élevée, les Worship Facility la plus basse. La consommation varie de 1M à 13M kBtu selon le type.
+L'EUI neutralise l'effet taille et force le modèle à capturer les vrais facteurs d'efficacité énergétique.
 
-![Surface totale vs Consommation](../outputs/03_surface_vs_consommation.png)
-
-**La surface totale est le facteur le plus corrélé** avec la consommation (r = 0.65) : plus un bâtiment est grand, plus il consomme.
-
-**Multicolinéarité détectée** : `PropertyGFATotal`, `PropertyGFABuilding(s)` et `LargestPropertyUseTypeGFA` sont corrélées entre elles (r = 0.89 à 0.93) — redondance à traiter avant la modélisation.
+**Multicolinéarité détectée** : `PropertyGFATotal`, `PropertyGFABuilding(s)` et `LargestPropertyUseTypeGFA` corrélées entre elles (r = 0.89 à 0.93) -- redondance traitée en feature engineering.
 
 ---
 
-## Slide 5 : Feature Engineering — enrichir les données
+## Slide 5 : Feature Engineering -- enrichir les données
 
-3 nouvelles features créées, regroupées par catégorie :
+4 nouvelles features créées (1 supprimée ensuite) :
 
-| Catégorie | Feature | Exemple de calcul | Corrélation avec la cible |
+| Feature | Calcul | r avec SiteEnergyUse | r avec SiteEUI |
 |---|---|---|---|
-| **Temporalité** | BuildingAge | 2016 - YearBuilt | r = -0.24 |
-| **Structure** | AvgFloorArea | Surface totale / Nb étages | r = 0.27 |
-| **Structure** | ParkingRatio | Surface parking / Surface totale | r = 0.29 |
+| BuildingAge | 2016 - YearBuilt | -0.24 | -0.12 |
+| AvgFloorArea | Surface / Nb étages | 0.27 | -0.005 |
+| ParkingRatio | Surface parking / Surface totale | 0.29 | 0.18 |
+| DominantUseRatio | Surface usage dominant / Surface totale | -0.07 (supprimée) | -0.16 (supprimée) |
 
-Une 4e feature (`DominantUseRatio`) a été testée puis supprimée car non prédictive (r = -0.07).
+Les corrélations avec l'EUI sont plus faibles : la prédiction de l'intensité énergétique repose davantage sur le type d'usage (variable catégorielle) que sur des métriques numériques continues.
 
 ---
 
 ## Slide 6 : Préparation des features pour la modélisation
 
-**Suppression des redondances** : 8 colonnes supprimées (features corrélées entre elles ou remplacées par le feature engineering). Dataset final : **12 features + 1 cible**.
+**Suppression des redondances** : 8 colonnes supprimées (features corrélées entre elles ou remplacées par le feature engineering).
+
+**Gestion de `ENERGYSTARScore`** : indicateur `ESTAR_missing` (0/1) créé avant imputation par la médiane. Sans cet indicateur, la corrélation avec l'EUI est diluée de -0.33 à -0.22 (perte de 32%).
 
 **Encodage des variables catégorielles** (`PrimaryPropertyType` : 21 catégories, `Neighborhood` : 19 catégories) :
 
-| Méthode | Colonnes résultantes | R² (LinearRegression) |
+| Méthode | Colonnes résultantes | Avantage |
 |---|---|---|
-| OneHotEncoder (drop="first") | 48 | 0.42 |
-| TargetEncoder | 12 | 0.42 |
+| OneHotEncoder (drop="first") | ~49 | Pas de biais ordinal |
+| TargetEncoder | ~13 | Compact, risque d'overfitting |
 
-TargetEncoder retenu : même performance, modèle plus compact.
-
-**Scaling** : StandardScaler appliqué pour les modèles sensibles aux échelles (LinearRegression, SVR).
+**Scaling** : comparaison StandardScaler vs RobustScaler. Le scaler avec le meilleur R2 moyen sur LinearRegression et SVR est retenu.
 
 ---
 
@@ -91,89 +98,149 @@ TargetEncoder retenu : même performance, modèle plus compact.
 
 **Hypothèses posées** :
 
-- Les caractéristiques structurelles d'un bâtiment (surface, type, âge, localisation) suffisent à expliquer une part significative de sa consommation énergétique.
-- Les observations sont indépendantes les unes des autres (pas d'effet de voisinage entre bâtiments).
-- Pour la régression linéaire : relation linéaire entre les features et la cible, homoscédasticité des résidus.
-- Les colonnes liées directement à la consommation (Electricity, NaturalGas, GHGEmissions) ont été exclues pour éviter le data leakage.
+- Les caractéristiques structurelles d'un bâtiment (surface, type, âge, localisation) suffisent à expliquer une part significative de sa consommation.
+- Les observations sont indépendantes (pas d'effet de voisinage).
+- Pour la régression linéaire : relation linéaire entre features et cible, homoscédasticité des résidus.
+- Les colonnes liées directement à la consommation ou à l'EUI ont été exclues pour éviter le data leakage.
 
-**Protocole d'évaluation** :
+**Protocole d'évaluation** (identique pour les deux cibles) :
 
-- Split train/test : 80% / 20% (stratification non applicable en régression).
-- Validation croisée à 5 folds sur le train set pour estimer la performance de généralisation et réduire la variance de l'estimation.
-- Métriques : R² (part de variance expliquée) et MAE (erreur moyenne en valeur absolue, interprétable en kBtu).
+- Split train/test : 80% / 20%
+- Validation croisée à 5 folds sur le train set
+- Métriques : R2 (variance expliquée), MAE (erreur moyenne absolue), RMSE
 
 ---
 
-## Slide 8 : Quel modèle choisir ?
+## Slide 8 : Comparaison des modèles -- SiteEnergyUse (consommation totale)
 
-4 modèles testés dans les mêmes conditions (mêmes données, mêmes métriques, CV 5-folds) :
+5 modèles testés dans les mêmes conditions (mêmes données, mêmes métriques, CV 5-folds) :
 
-| Modèle | R² CV (moy ± std) | MAE Test (kBtu) | Interprétation |
+| Modèle | R2 CV (moy +/- std) | MAE Test (kBtu) | Observation |
 |---|---|---|---|
-| DummyRegressor (baseline) | -0.006 ± 0.007 | 2 959 032 | Prédit toujours la moyenne |
-| LinearRegression | 0.579 ± 0.062 | 1 597 221 | Bon ratio performance/simplicité |
-| SVR | -0.159 ± 0.044 | 2 782 947 | Pire que la baseline |
-| **RandomForest** | **0.617 ± 0.052** | **1 530 186** | **Meilleur R² CV et MAE** |
+| DummyRegressor (baseline) | -0.006 +/- 0.007 | 2 959 032 | Prédit toujours la moyenne |
+| LinearRegression | 0.583 +/- 0.063 | 1 588 443 | Bon ratio performance/simplicité |
+| SVR | -0.159 +/- 0.044 | 2 782 947 | Pire que la baseline |
+| **RandomForest** | **0.619 +/- 0.055** | **1 526 090** | **Meilleur R2 CV et MAE** |
+| KernelRidge | 0.557 +/- 0.053 | 1 717 907 | Bon R2, inférieur au RF avant optimisation |
 
-**En clair** : le RandomForest se trompe en moyenne de **±1.53M kBtu** dans son estimation, contre ±2.96M kBtu pour un modèle naïf — soit une **amélioration de 48%**.
-
-Le RandomForest présente de l'overfitting (R² Train = 0.95 vs Test = 0.61), mais sa performance en validation croisée est stable — il est retenu pour l'optimisation.
+**En clair** : le RandomForest se trompe en moyenne de +/-1.53M kBtu, contre +/-2.96M kBtu pour un modèle naïf -- amélioration de 48%.
 
 ---
 
-## Slide 9 : Optimisation du RandomForest (GridSearchCV)
+## Slide 9 : Comparaison des modèles -- SiteEUI (intensité énergétique)
 
-**Hyperparamètres testés** (27 combinaisons, CV 5-folds) :
+| Modèle | R2 Test | R2 CV (moy +/- std) | Overfitting (écart Train-Test) |
+|---|---|---|---|
+| DummyRegressor (baseline) | -0.004 | -0.008 +/- 0.005 | -- |
+| LinearRegression | 0.309 | 0.357 +/- 0.043 | 0.146 |
+| SVR | 0.154 | 0.162 +/- 0.038 | 0.042 |
+| RandomForest | 0.280 | 0.339 +/- 0.062 | **0.628** (surapprend) |
+| KernelRidge | 0.244 | 0.293 +/- 0.064 | 0.158 |
+
+**L'EUI est beaucoup plus difficile à prédire** (R2 max environ 0.31 vs 0.63 pour SiteEnergyUse). En neutralisant l'effet taille, on supprime le prédicteur dominant. Les facteurs restants (type, âge, score ENERGY STAR) expliquent l'intensité de manière plus diffuse. Les facteurs opérationnels (isolation, CVC, occupation) ne sont pas dans le dataset.
+
+**RandomForest surapprend massivement** sur l'EUI (R2 Train = 0.91 vs Test = 0.28).
+
+---
+
+## Slide 10 : Optimisation des modèles
+
+### SiteEnergyUse -- GridSearchCV sur RandomForest et KernelRidge
+
+**RandomForest -- Hyperparamètres testés** (432 combinaisons, CV 5-folds) :
 
 | Hyperparamètre | Valeurs testées | Meilleure valeur |
 |---|---|---|
-| `n_estimators` | 100, 200, 300 | **300** |
-| `max_depth` | 10, 20, None | **10** |
-| `min_samples_leaf` | 1, 3, 5 | **3** |
+| `n_estimators` | 100, 200, 300 | 300 |
+| `max_depth` | 5, 7, 10, 15 | 7 |
+| `min_samples_leaf` | 5, 10, 15, 20 | 5 |
+| `min_samples_split` | 5, 10, 15 | 5 |
+| `max_features` | sqrt, 0.5, 0.7 | 0.7 |
 
-**Impact de l'optimisation** :
+**KernelRidge -- Hyperparamètres testés** (32 combinaisons, CV 5-folds) :
 
-| Métrique | Avant | Après | Évolution |
+| Hyperparamètre | Valeurs testées | Meilleure valeur |
+|---|---|---|
+| `kernel` | rbf | rbf |
+| `alpha` | 0.01, 0.1, 1, 10 | 0.01 |
+| `gamma` | 0.001, 0.01, 0.1, 1 | 0.001 |
+
+**Comparaison après optimisation** :
+
+| Modèle optimisé | R2 Test | R2 CV | Écart Train-Test |
 |---|---|---|---|
-| R² CV | 0.617 | **0.625** | +0.008 |
-| R² Train | 0.95 | **0.85** | Overfitting réduit |
-| MAE Test | 1 530 186 kBtu | **1 552 720 kBtu** | +22 534 |
+| RandomForest | 0.577 | 0.619 | 0.176 |
+| **KernelRidge** | **0.630** | **0.633** | **0.131** |
 
-L'optimisation régularise le modèle : `max_depth=10` et `min_samples_leaf=3` limitent la profondeur des arbres, ce qui réduit l'overfitting au prix d'une MAE légèrement plus élevée.
+**Modèle retenu : KernelRidge** (R2 Test = 0.63, écart Train-Test = 0.13). La régularisation du KernelRidge (kernel RBF) donne une meilleure généralisation que le RandomForest, dont le R2 Test chute de 0.61 (non optimisé) à 0.58 (optimisé avec contraintes de régularisation).
+
+### SiteEUI -- Même constat : KernelRidge retenu
+
+| Modèle optimisé | R2 Test | Écart Train-Test |
+|---|---|---|
+| RandomForest | 0.262 | 0.304 (surapprend encore) |
+| **KernelRidge** | **0.309** | **0.134** (bonne généralisation) |
+
+**KernelRidge domine sur les deux cibles.** Sa régularisation lisse les relations complexes et limite le surapprentissage, que la cible soit dominée par la taille (SiteEnergyUse) ou par l'usage (SiteEUI).
 
 ---
 
-## Slide 10 : Quels facteurs pèsent le plus sur la consommation ?
+## Slide 11 : Quels facteurs pèsent le plus ? -- La hiérarchie s'inverse
 
-![Importance des variables](../outputs/04_feature_importance.png)
+### SiteEnergyUse (consommation totale)
 
-Les deux méthodes d'analyse (MDI et permutation) convergent :
+*Feature importances calculées sur le RandomForest optimisé (utilisé pour l'interprétabilité grâce à ses feature importances natives).*
 
 | Facteur | Importance (MDI) | Importance (permutation) |
 |---|---|---|
-| **Surface totale** (PropertyGFATotal) | 0.60 | 0.94 |
-| **Type : Supermarché** | 0.11 | 0.16 |
-| **Score ENERGY STAR** | 0.06 | 0.07 |
-| Surface moyenne par étage | 0.04 | 0.02 |
+| **Surface totale** (PropertyGFATotal) | 0.57 | 0.73 |
+| Type : Supermarché | 0.12 | 0.16 |
+| Nombre d'étages | 0.08 | 0.02 |
+| Score ENERGY STAR | 0.04 | 0.05 |
 
-**Ce que cela signifie concrètement** :
-- La **surface** est de loin le 1er facteur : un bâtiment plus grand consomme proportionnellement plus.
-- Le **type d'activité** compte : un supermarché (réfrigération permanente) consomme bien plus qu'un entrepôt à surface égale.
-- Le **score ENERGY STAR** confirme que les bâtiments mal notés énergétiquement consomment effectivement plus.
+La **surface** domine largement : un bâtiment plus grand consomme plus.
+
+### SiteEUI (intensité énergétique)
+
+| Facteur | Importance (MDI) | Importance (permutation) |
+|---|---|---|
+| **Score ENERGY STAR** | 0.30 | **0.32** |
+| Type : Warehouse | 0.10 | 0.13 |
+| Surface totale | 0.11 | 0.03 |
+| BuildingAge | 0.06 | 0.02 |
+
+Le **score ENERGY STAR** domine : c'est le meilleur indicateur d'efficacité. Le **type d'usage** (Warehouse, Self-Storage, Worship Facility) est le 2e facteur -- l'activité du bâtiment détermine son intensité énergétique.
+
+**L'analyse SHAP confirme** : un score ENERGY STAR de 1 (très bas) pousse la prédiction de +31 kBtu/sf. Un bâtiment de type Warehouse fait chuter la prédiction de -25 kBtu/sf.
 
 ---
 
-## Slide 11 : Ce que le modèle apporte à Seattle
+## Slide 12 : Deux modèles, deux lectures complémentaires
 
-**Capacité du modèle** : estimer la consommation d'un bâtiment à partir de sa surface, son type et ses caractéristiques, avec une erreur moyenne de ±1.55M kBtu. Le modèle explique environ 59% de la variance (R² = 0.59).
+| Dimension | SiteEnergyUse (volume) | SiteEUI (efficacité) |
+|---|---|---|
+| **Question** | Combien consomme ce bâtiment ? | Ce bâtiment est-il efficient ? |
+| **R2 Test** | **0.63** | **0.31** |
+| **Meilleur modèle** | KernelRidge | KernelRidge |
+| **1er prédicteur** | Surface (r=0.65) | Score ENERGY STAR (r=-0.45) |
+| **Usage principal** | Dimensionnement, planification | Diagnostic, priorisation des rénovations |
 
-**3 leviers d'action concrets pour la ville** :
-1. **Prioriser les grands bâtiments** pour les audits énergétiques — la surface est le 1er facteur de consommation.
-2. **Cibler les types énergivores** (supermarchés, laboratoires, grands bureaux) pour des programmes de réduction spécifiques.
-3. **Utiliser le score ENERGY STAR** comme signal d'alerte pour identifier les bâtiments sous-performants.
+**KernelRidge domine sur les deux cibles** : sa régularisation (kernel RBF) lisse les relations et limite le surapprentissage, ce qui donne une meilleure généralisation que le RandomForest dans les deux cas.
 
-**Limites à garder en tête** :
-- 41% de la consommation reste inexpliquée (comportement des occupants, qualité de l'isolation, météo locale).
+**Pourquoi l'EUI est plus difficile à prédire** : en neutralisant la surface, on expose les facteurs opérationnels (isolation, CVC, comportement des occupants) qui ne sont pas dans le dataset. Un R2 de 0.30 reste significatif : le modèle capture ce qui est prédictible à partir des caractéristiques structurelles.
+
+---
+
+## Slide 13 : Ce que les modèles apportent à Seattle
+
+**3 leviers d'action concrets** :
+1. **Prioriser les grands bâtiments** pour les audits -- la surface est le 1er facteur de consommation totale.
+2. **Cibler les types intrinsèquement énergivores** (restaurants, supermarchés, hôtels) pour des programmes de réduction -- l'EUI révèle les bâtiments inefficaces indépendamment de leur taille.
+3. **Utiliser le score ENERGY STAR** comme signal d'alerte -- c'est le prédicteur dominant de l'intensité énergétique.
+
+**Limites** :
+- 37% de la consommation et 69% de l'EUI restent inexpliquées (facteurs opérationnels absents du dataset).
+- `ENERGYSTARScore` (36% manquant, MNAR) : l'indicateur `ESTAR_missing` atténue le biais mais ne l'élimine pas.
 - Données limitées à Seattle, année 2016.
 
 **Pistes d'amélioration** :
