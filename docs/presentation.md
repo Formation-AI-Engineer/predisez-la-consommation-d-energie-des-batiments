@@ -117,7 +117,7 @@
 
 # SLIDE 7 — Comparaison des modeles — TotalGHGEmissions
 
-| Modele | R2 Train | R2 Test | R2 CV | MAE Test (CO2e) |
+| Modele | R2 Train | R2 Test | R2 CV | MAE Test (MetricTonsCO2e) |
 |--------|----------|---------|-------|-----------------|
 | DummyRegressor (baseline) | 0.00 | -0.03 | -0.00 | 55 |
 | LinearRegression | 0.46 | 0.39 | 0.37 | 39 |
@@ -191,10 +191,10 @@
 # SLIDE 10 — Analyse SHAP — SiteEnergyUse
 
 **SHAP globale (bar plot — moyenne des |SHAP values|)** :
-- PropertyGFATotal : environ 1.6M kBtu (domine tres largement)
-- Supermarket / Grocery Store : environ 0.3M kBtu
-- ENERGYSTARScore : environ 0.2M kBtu
-- NumberofFloors : environ 0.2M kBtu
+- PropertyGFATotal : environ 1.6M kBtu (70% du total SHAP)
+- Supermarket / Grocery Store : environ 0.3M kBtu (13%)
+- ENERGYSTARScore : environ 0.2M kBtu (9%)
+- NumberofFloors : environ 0.2M kBtu (9%)
 
 **Insights du bee swarm plot** :
 - PropertyGFATotal : grande surface (rouge) → forte hausse de la prediction
@@ -230,18 +230,18 @@
 | | Prediction HAUTE | Prediction MEDIANE | Prediction BASSE |
 |---|---|---|---|
 | Valeur reelle | 9 512 829 kBtu | 2 436 063 kBtu | 608 755 kBtu |
-| Valeur predite | 13 772 061 kBtu | 2 484 950 kBtu | 884 582 kBtu |
-| Feature dominante | PropertyGFATotal = 307 557 (+7.6M) | PropertyGFATotal = 30 498 (-1.3M) | PropertyGFATotal = 21 936 (-856k) |
-| 2e contribution | NumberofFloors = 13 (+1.4M) | Other = 1 (+334k) | ENERGYSTARScore = 96 (-348k) |
+| Valeur predite | 13 772 061 kBtu (+45%) | 2 484 950 kBtu (+2%) | 884 582 kBtu (+45%) |
+| Feature dominante | PropertyGFATotal = 307 557 (+7.6M, +210%) | PropertyGFATotal = 30 498 (-1.3M, -36%) | PropertyGFATotal = 21 936 (-856k, -24%) |
+| 2e contribution | NumberofFloors = 13 (+1.4M, +39%) | Other = 1 (+334k, +9%) | ENERGYSTARScore = 96 (-348k, -10%) |
 
 ## TotalGHGEmissions — 3 predictions individuelles
 
 | | Prediction HAUTE | Prediction MEDIANE | Prediction BASSE |
 |---|---|---|---|
-| Valeur reelle | 287 CO2e | 32 CO2e | 4 CO2e |
-| Valeur predite | 246 CO2e | 55 CO2e | 17 CO2e |
-| Feature dominante | PropertyGFATotal = 1 052 469 (+123.3) | AvgFloorArea = 14 893 (-6.9) | PropertyGFATotal = 20 150 (-32.0) |
-| 2e contribution | NumberofFloors = 37 (+50.5) | NumberofFloors = 6 (-5.5) | ENERGYSTARScore = 80 (-6.3) |
+| Valeur reelle | 287 MetricTonsCO2e | 32 MetricTonsCO2e | 4 MetricTonsCO2e |
+| Valeur predite | 246 MetricTonsCO2e (-14%) | 55 MetricTonsCO2e (+72%) | 17 MetricTonsCO2e (+325%) |
+| Feature dominante | PropertyGFATotal = 1 052 469 (+123.3, +189%) | AvgFloorArea = 14 893 (-6.9, -11%) | PropertyGFATotal = 20 150 (-32.0, -49%) |
+| 2e contribution | NumberofFloors = 37 (+50.5, +78%) | NumberofFloors = 6 (-5.5, -8%) | ENERGYSTARScore = 80 (-6.3, -10%) |
 
 **Constat** : Le modele est plus precis pour les valeurs medianes que pour les extremes.
 
@@ -249,7 +249,7 @@
 
 # SLIDE 13 — Synthese comparative des 2 variables cibles
 
-| | SiteEnergyUse (kBtu) | TotalGHGEmissions (CO2e) |
+| | SiteEnergyUse (kBtu) | TotalGHGEmissions (MetricTonsCO2e) |
 |---|---|---|
 | **Modele retenu** | KernelRidge | KernelRidge |
 | **R2 Test** | 0.63 | 0.39 |
@@ -261,9 +261,12 @@
 | **Difficulte** | Moderee | Elevee (R2 = 0.39) |
 
 **Pourquoi les emissions sont plus difficiles a predire ?**
-- Les emissions dependent du **mix energetique** (gaz, electricite, fioul) qui varie selon l'usage
+- TotalGHGEmissions est tres fortement correlee avec SiteEnergyUse (r = 0.88) — la consommation seule explique deja 78% de la variance des emissions
+- Les 22% restants dependent du **mix energetique** (gaz, electricite, vapeur) : un batiment chauffe au gaz emet plus qu'un equivalent electrique, a consommation egale
+- Or les colonnes d'energie (Electricity, NaturalGas, Steam) ont ete exclues pour eviter le data leakage → le modele ne peut pas capter cette nuance
 - L'importance est plus repartie entre les features (pas de feature ultra-dominante)
-- Le type de batiment joue un role plus complexe (Other, Hotel, Warehouse ont des profils specifiques)
+
+**Consequence** : les conclusions du modele TotalGHGEmissions sont largement convergentes avec celles de SiteEnergyUse. La valeur ajoutee GES-specifique est de montrer que les emissions ne sont pas entierement predictibles a partir des seules caracteristiques structurelles — le mix energetique est un facteur manquant determinant.
 
 ---
 
