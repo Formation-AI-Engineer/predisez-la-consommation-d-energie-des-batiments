@@ -104,14 +104,14 @@
 
 **Apres optimisation (GridSearchCV, 432 combinaisons)** :
 
-| Modele optimise | R2 Train | R2 Test | Ecart | MAE Test |
-|-----------------|----------|---------|-------|----------|
-| RandomForest | 0.75 | 0.58 | 0.18 | 1 640 821 (47.1%) |
-| **KernelRidge** | **0.76** | **0.63** | **0.13** | **1 538 836 (44.2%)** |
+| Modele optimise | R2 Train | R2 Test | R2 CV moyen | Ecart | MAE Test |
+|-----------------|----------|---------|-------------|-------|----------|
+| RandomForest | 0.75 | 0.58 | 0.62 ± 0.05 | 0.18 | 1 640 821 (47.1%) |
+| **KernelRidge** | **0.76** | **0.63** | **0.63** | **0.13** | **1 538 836 (44.2%)** |
 
 **En clair** : le RandomForest se trompe en moyenne de ±1.53M kBtu, contre ±2.96M kBtu pour la baseline — amelioration de 48%.
 
-**Modele retenu : KernelRidge** (meilleur R2 Test, ecart Train/Test le plus faible). Le R2 Test du RandomForest chute de 0.61 a 0.58 apres optimisation (les contraintes de regularisation le brident), tandis que KernelRidge progresse de 0.52 a 0.63.
+**Modele retenu : KernelRidge** (meilleur R2 Test et R2 CV, ecart Train/Test le plus faible). Le R2 Test du RandomForest chute de 0.61 a 0.58 apres optimisation (les contraintes de regularisation le brident), tandis que KernelRidge progresse de 0.52 a 0.63.
 
 ---
 
@@ -127,12 +127,12 @@
 
 **Apres optimisation** :
 
-| Modele optimise | R2 Train | R2 Test | Ecart | MAE Test |
-|-----------------|----------|---------|-------|----------|
-| RandomForest | 0.68 | 0.37 | 0.32 | 40 |
-| **KernelRidge** | **0.48** | **0.39** | **0.10** | **39** |
+| Modele optimise | R2 Train | R2 Test | R2 CV moyen | Ecart | MAE Test |
+|-----------------|----------|---------|-------------|-------|----------|
+| RandomForest | 0.68 | 0.37 | 0.36 ± 0.05 | 0.32 | 40 |
+| **KernelRidge** | **0.48** | **0.39** | **0.41** | **0.10** | **39** |
 
-**Modele retenu : KernelRidge** (ecart Train/Test tres faible, meilleur R2 CV = 0.41)
+**Modele retenu : KernelRidge** (meilleur R2 CV = 0.41, ecart Train/Test tres faible)
 
 ---
 
@@ -240,8 +240,8 @@
 |---|---|---|---|
 | Valeur reelle | 287 MetricTonsCO2e | 32 MetricTonsCO2e | 4 MetricTonsCO2e |
 | Valeur predite | 246 MetricTonsCO2e (-14%) | 55 MetricTonsCO2e (+72%) | 17 MetricTonsCO2e (+325%) |
-| Feature dominante | PropertyGFATotal = 1 052 469 (+123.3, +189%) | AvgFloorArea = 14 893 (-6.9, -11%) | PropertyGFATotal = 20 150 (-32.0, -49%) |
-| 2e contribution | NumberofFloors = 37 (+50.5, +78%) | NumberofFloors = 6 (-5.5, -8%) | ENERGYSTARScore = 80 (-6.3, -10%) |
+| Feature dominante | PropertyGFATotal = 1 052 469 (+123.3, +166%) | AvgFloorArea = 14 893 (-6.9, -9%) | PropertyGFATotal = 20 150 (-32.0, -43%) |
+| 2e contribution | NumberofFloors = 37 (+50.5, +68%) | NumberofFloors = 6 (-5.5, -7%) | ENERGYSTARScore = 80 (-6.3, -8%) |
 
 **Constat** : Le modele est plus precis pour les valeurs medianes que pour les extremes.
 
@@ -266,7 +266,7 @@
 - Or les colonnes d'energie (Electricity, NaturalGas, Steam) ont ete exclues pour eviter le data leakage → le modele ne peut pas capter cette nuance
 - L'importance est plus repartie entre les features (pas de feature ultra-dominante)
 
-**Consequence** : les conclusions du modele TotalGHGEmissions sont largement convergentes avec celles de SiteEnergyUse. La valeur ajoutee GES-specifique est de montrer que les emissions ne sont pas entierement predictibles a partir des seules caracteristiques structurelles — le mix energetique est un facteur manquant determinant.
+**Consequence** : les conclusions de la modelisation sur la cible TotalGHGEmissions sont largement convergentes avec celles sur SiteEnergyUse. Ce que la prediction des emissions apporte en plus, c'est la preuve que les caracteristiques structurelles seules (surface, type, age) ne suffisent pas a predire les emissions — il faudrait connaitre le type d'energie utilise (gaz, electricite, vapeur), qui est le facteur manquant determinant.
 
 ---
 
